@@ -395,6 +395,72 @@ select logins, obtido_em, usado_em, renovando_ate from imoview_sessao where perf
 
 Antes (27/11, 9h20 SP): 2.398 recebimentos, `lido_em` 24/11 09:45 UTC, último pagamento 23/11, **0 pagos desde 24/11**. Depois: `lido_em` de hoje, último pagamento ≥ 26/11, pagos desde 24/11 > 0, recebimentos ≥ 2.398.
 
+### 7.4 Estoque, bloco, captadores e Severino: cópias montadas em 27/11 (DESLIGADAS)
+
+Com isso, **os 7 fluxos da tabela do §7 têm cópia sem App_**. Fora dela, nenhum outro fluxo **ativo** de estoque/imóveis usa o login `App_` (o `Carga imóveis alugados` e o `1. iniciar proposta` estão inativos e ficam no passo 1 do §5).
+
+| Original (id) | Cópia (id) | App_ que saiu | Endpoint de dados | Acesso (Swagger) | Como chama |
+|---|---|---|---|---|---|
+| — | **Imoview: requisição só chave** (`9sxhfVRXgq8uDMJT`, sub-fluxo novo) | — | qualquer endpoint "só chave" | — | HTTP com `Imoview · chave` + §4.4 sem sessão |
+| estoque_imoveis_diario (`1hNdOFqnmJTwpVXi`) | **estoque_imoveis_diario v2 (integração)** (`MZcO2kmCN3omMAtS`) | `Acesso API` e `Acesso (captadores)` (`App_ValidarAcesso`; código ia sem necessidade) | `Imovel/RetornarImoveisDisponiveis` (contar cadastro, contar e ler o site) | Site, só chave | sub-fluxo só chave, 1 execução por página |
+| estoque_imoveis_bloco (`e2kQmRqbEDa3mWgy`) | **estoque_imoveis_bloco v2 (integração)** (`axXr4o8WRNyk3uhb`) | header `codigoAcesso` recebido do diário | `Imovel/RetornarImoveisDisponiveis` (`naoconsiderarmeusite`) | Site, só chave | idem |
+| estoque_captadores_bloco (`SVdD48qznnXLOqtu`) | **estoque_captadores_bloco v2 (integração)** (`NswAbJHUREIsIfPP`) | `Acesso do bloco` + **`Imovel/App_RetornarDetalhesImovel`** (1 por imóvel) | **`Imovel/RetornarImoveis`** com `codigosimoveis` (20) + `exibircaptadores` → `captadores[]` com `nome`, `principal`, `percentual` | Imóveis, só chave | idem: 100 imóveis = 10 chamadas (antes 1 login + 100) |
+| severino_database_crm_imoveis (`B4YlJm46uutvlgPT`) | **severino_database_crm_imoveis v2 (integração)** (`mlTfZ7ZFxkMumrmB`) | `HTTP Request` (`App_ValidarAcesso`; código ia sem necessidade) | `Imovel/RetornarImoveisDisponiveis` (site) | Site, só chave | idem |
+
+**Nenhum endpoint ficou sem equivalente.** O único App_ de dados (`App_RetornarDetalhesImovel`) trocou por `RetornarImoveis`, que exige a `finalidade`: como `estoque_captadores_pendentes` devolve só o código, cada grupo de 20 é pedido em Venda e em Aluguel e os captadores são unidos por código.
+
+**Por que um sub-fluxo "só chave" e não o "Imoview: requisição":** Site e Imóveis não pedem sessão (Swagger). O "requisição" sempre pede a sessão (1–3 RPCs por chamada e o login do 111 quando venceu): ~600 leituras do estoque = ~600 sessões à toa, e o estoque cairia junto com o login. O só chave tem a mesma regra do §4.4 (404 vazio · 429 `segundosparaliberar` até 60 s, 3× · 5xx/rede 2× · resto = erro com a mensagem; 401 com `sessaoinvalida` diz "use o requisição"). O laço de nova tentativa é **por chamada** (1 item por execução do sub-fluxo), então não acumula páginas e não usa `all(0, run)`; trava extra `$runIndex >= 6`. O HTTP tem `neverError` + `continueRegularOutput` só para a resposta chegar ao Classificar, que segue ou para com erro (nada é engolido).
+
+**Paginação sem laço (lição do coletor):** cada fluxo conta primeiro (`numeroregistros: 1` → `quantidade`), um Code gera 1 item por página e o sub-fluxo roda 1× por item (`mode: each`) numa execução só do nó. O Code seguinte lê `$input.all()` e casa resposta ↔ página pela posição (o `mode: each` devolve na ordem). Formato que cada Code recebe: `{ resultado: 'ok'|'vazio', status, dados: { quantidade, lista: [...] }, mensagem }` (`dados` também aceito como texto JSON ou lista).
+
+**Travas antes de gravar** (base: `estoque_cargas` e `imoveis_estoque` de nov./2026):
+
+| Onde | Trava | Normal |
+|---|---|---|
+| diário · `Conferir cadastro` | Aluguel ≥ 4.000 e Venda ≥ 6.000 no cadastro | 4.492–4.500 / 6.820–6.830 |
+| diário · `Páginas publicadas` | no site Aluguel ≥ 60 e Venda ≥ 230 (o site marca `no_site`; vazio desmarcaria tudo) | 113–119 / 457–461 |
+| diário · `Montar blocos` | site lido inteiro (± 2) | — |
+| bloco · `Montar lote` | página do meio do cadastro com 404 = erro (só a última pode vir vazia); bloco sem imóvel = erro | — |
+| RPC `carregar_estoque_imoveis` (igual) | último bloco: lidos ≥ `quantidade_api`, senão não registra `estoque_cargas` | — |
+| captadores · `Montar captadores` | menos da metade do bloco voltou = erro (filtro `codigosimoveis` ou `exibircaptadores` ignorado). Imóvel que não voltou ou veio **sem o campo** `captadores` fica **fora** do RPC (pendente amanhã), para não gravar `[]` e apagar o nome | 57–281 imóveis/dia |
+| Severino · `Páginas` + `Unificar e conferir` | site Aluguel ≥ 60 e Venda ≥ 230 e leitura completa (± 2) **antes de limpar o Baserow** | 118 / 461 |
+
+**Igual aos originais:** horários (5h30; Severino no padrão do nó), blocos de 12 páginas, enxugamento, RPCs `carregar_estoque_imoveis`, `estoque_captadores_pendentes` (limite 2.000) e `gravar_captadores_estoque`, as tabelas `imoveis_estoque` / `estoque_cargas`, a ligação diário → bloco/captadores (passthrough, `mode: each`), o Baserow (tabela 835, mesmos 12 campos, "Code in JavaScript2" idêntico) e o "Limpar tabela Baserow" (`2VFRnVOcymmQa8LA`, não tocado).
+
+**Mudou de propósito:** (1) Severino: **lê e confere antes de limpar** o Baserow (o original limpava primeiro; com o login quebrado desde 24/11, o catálogo provavelmente está vazio — não conferido no Baserow). (2) Severino: páginas pela contagem real, sem o teto fixo 10/35. (3) Settings ▸ Error workflow = "Alerta n8n · erro" nas 5 cópias (inclusive sub-fluxos, como pedido; um erro num sub-fluxo pode gerar 2 e-mails, um do sub e um do pai).
+
+**Credenciais a selecionar à mão:**
+
+| Fluxo | Nó | Credencial |
+|---|---|---|
+| Imoview: requisição só chave | `Imoview GET` e `Imoview POST` | `Imoview · chave` (Header Auth) |
+| estoque_imoveis_bloco v2 | `Gravar no Hub` | Supabase do Hub (a do original) |
+| estoque_captadores_bloco v2 | `Gravar captadores` | Supabase do Hub |
+| estoque_imoveis_diario v2 | `Captadores pendentes` | Supabase do Hub |
+| severino v2 | `Create a row` | já veio "Baserow account" (conferir se é a do original) |
+
+**Teste à mão (nesta ordem):**
+1. Selecionar as credenciais. Se o n8n recusar sub-fluxo não publicado, publicar **só** os 3 sub-fluxos (sem gatilho: publicar não dispara nada; precisa de OK).
+2. **Só chave sozinho** (sem gravar nada): abrir o diário v2, rodar só até `Conferir cadastro` (botão ▶ do nó). Esperado: 2 itens, Aluguel ≈ 4.500 e Venda ≈ 6.830. Se vier 401 "exige o login", o endpoint mudou: parar e avisar.
+3. **Captadores, prova do endpoint novo** (grava em `imoveis_estoque.captadores`): rodar o captadores v2 com 1 bloco fixo (pinar na entrada `{ "bloco": "teste", "codigos": [5 a 10 códigos de vw_estoque_imoveis com captador] }`). Esperado: `lidos` = nº de códigos, `falhas` 0, os nomes iguais aos de `imoveis_estoque.captadores`. Se a trava disparar com "sem o campo captadores", o `exibircaptadores` não funciona: parar.
+4. **Estoque completo**: diário v2 ▸ "Rodar agora" (~10–15 min; ~600 execuções do sub-fluxo). Esperado no `Resumo da carga`: 2 linhas com `carga_registrada: true`, `gravados_na_carga` ≈ `quantidade_api`, `no_site` ≈ 118 / 461; depois `Resumo captadores` com `falhas` baixo (os alterados desde 24/11).
+5. **Severino**: severino v2 ▸ "Rodar manualmente". Esperado: ~579 linhas no Baserow (118 + 461), nenhum erro.
+6. SELECTs abaixo. Com tudo certo e OK do Eduardo: publicar as cópias e despublicar os originais (e o `estoque_imoveis_bloco`/`estoque_captadores_bloco` antigos).
+
+**Conferência (só SELECT), antes e depois:**
+
+```sql
+select finalidade, quantidade_api, quantidade_lida, publicados, feita_em from estoque_cargas order by feita_em desc limit 4;
+select finalidade, count(*) total, count(*) filter (where no_site) no_site, max(lido_em) ultimo_lido,
+       max(captadores_lido_em) captadores_lido_em, count(*) filter (where cardinality(captadores) > 0) com_captador
+from imoveis_estoque group by 1;
+select count(*) pendentes from estoque_captadores_pendentes(5000);
+select chave, ultimo_dado, esperado_ate, atrasada from vigia_fontes() where chave = 'estoque';
+```
+
+Antes (27/11, ~11h40 SP): últimas cargas 24/11 04:34 UTC (Aluguel 4.500/4.500, 118 no site) e 04:39 (Venda 6.830/6.840, 461); `imoveis_estoque` Aluguel 4.510 (118 no site, 377 com captador), Venda 6.850 (461, 1.088); `lido_em` e `captadores_lido_em` 24/11; pendentes 0; vigia: estoque **atrasada** (`esperado_ate` 27/11 03:00 UTC = 0h SP).
+Depois: 2 linhas novas em `estoque_cargas` com `feita_em` de hoje (Aluguel ≈ 4.500, Venda ≈ 6.830, publicados ≈ 118 / 461); totais iguais ou maiores (o upsert não apaga); `ultimo_lido` de hoje; `captadores_lido_em` de hoje se houve pendentes; `com_captador` igual ou maior; vigia: estoque **OK** (`atrasada = false`, porque a régua é `max(feita_em) >= hoje 0h SP`).
+
 Depois da leva: `Repique 3.0` e `Distribuição` (inativos) dependem de um substituto do `App_Transferir`; os inativos com segredo em texto continuam no passo 1 do §5 (arquivar).
 
 ---
