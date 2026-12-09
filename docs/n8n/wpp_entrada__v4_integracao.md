@@ -4,6 +4,20 @@ Cópia do `wpp_entrada` (`IA36OKJMvSCGmvMP`, que continua como está) usando o l
 Fluxo novo: **`TQ1EWzw1e2lAfvjT`**. Sub-fluxos: **Imoview: obter sessão** (`BN7laXW9hnzNt0xq`) e **Imoview: requisição** (`eeBeBvPVCwnm3XWU`).
 Arquitetura: `docs/n8n/imoview-auth-arquitetura.md` §4 e §8. Banco: `docs/05-backend-schema.md` §2.24 (migration `20261126122845`, aplicada 26/11).
 
+> **Estado (09/12):** NO AR. O webhook usa o caminho do v3 (`1dbd510f-…`, opção (b)). O título acima é histórico.
+>
+> **Correção de 09/12 (Asimov + Eduardo), em produção desde 12:41.** 10 de 29 leads do Severino ficaram com `imoview_atendimento` null. A causa foi uma **condição de corrida**: o `IncluirLead` **não devolve** o código do atendimento (só a mensagem "Lead … incluído com sucesso!"), e o `Buscar atendimento criado` rodava ~1 s depois, quando o Imoview ainda não tinha criado nem o cliente (execução 29964: `existe: false`). O atendimento era criado no mesmo minuto (ex.: lead 652 → 6690). Não era `continueRegularOutput`: esse nó nunca teve isso no v4.
+> Caminho novo do lead novo:
+> ```
+> Incluir lead → Esperar Imoview (Wait 10 s) → Buscar atendimento criado → Atendimento (lead novo)
+>   → Achou atendimento? [Number($json.imoview_atendimento) || 0 > 0]
+>       ├ true  → Gravar atendimento Imoview → Concluir reserva
+>       └ false → Tentar de novo? [$runIndex < 2] ├ true → volta ao Esperar (máx. 3 buscas, ~30 s)
+>                                                └ false → Stop and Error ("Lead N: IncluirLead ok, mas sem atendimento após 3 tentativas") → Error workflow
+> ```
+> Testes de 09/12 pelo webhook de teste: **A** (`Incluir lead` desativado, telefone inexistente) parou no Stop and Error depois de 3 voltas; **B** (lead real de teste) gravou o atendimento 6693 em ~26 s (provavelmente na 2ª volta). Limpeza feita no banco; o atendimento de teste 6693 precisa ser descartado no Imoview (Eduardo; não confirmado em 09/12). Se der Stop and Error, a reserva fica `processando` e se libera em 5 min; a linha em `leads_wpp_gtm` fica com `imoview_vinculo` null.
+> O `.sdk.js` ao lado **não** tem essa mudança (foi feita à mão no editor).
+
 ## Caminho
 
 ```
