@@ -17,6 +17,8 @@ Arquitetura: `docs/n8n/imoview-auth-arquitetura.md` §4 e §8. Banco: `docs/05-b
 > ```
 > Testes de 09/12 pelo webhook de teste: **A** (`Incluir lead` desativado, telefone inexistente) parou no Stop and Error depois de 3 voltas; **B** (lead real de teste) gravou o atendimento 6693 em ~26 s (provavelmente na 2ª volta). Limpeza feita no banco; o atendimento de teste 6693 precisa ser descartado no Imoview (Eduardo; não confirmado em 09/12). Se der Stop and Error, a reserva fica `processando` e se libera em 5 min; a linha em `leads_wpp_gtm` fica com `imoview_vinculo` null.
 > O `.sdk.js` ao lado **não** tem essa mudança (foi feita à mão no editor).
+>
+> **Correção de 09/12, 13:19 (item 6, COD na mensagem):** o "extrair IDs" passou a aceitar `cód`/`código`/`CÓD` no regex do COD (`/\bc[oó]d(?:igo)?\s*[:.#-]?\s*(\d{4,9})\b/i`). Código do nó em `wpp_entrada__extrair_ids_v4.js`. "Só número" continua sem imóvel. Teste: 12 variações rodando o código exato do nó, localmente. Sem curl, porque o nó é uma função pura e o teste criaria um lead no Imoview.
 
 ## Caminho
 
