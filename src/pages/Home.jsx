@@ -13,7 +13,8 @@ import { isoLocal } from '../lib/paineis'
 import { ATALHOS, NIVEIS_PREVIA, paginasDoNivel } from '../lib/homeNiveis'
 import { AgendaSemana, Atalhos, AvisosResumo, BuscaHome, FerramentasHub, HojeNoEscritorio, LinksUteis, Pendencias } from '../components/home/BlocosHome'
 import { TrilhaKm32 } from '../components/home/TrilhaKm32'
-import { MeusAtendimentos, MeusPlantoes } from '../components/home/MeuDia'
+import { AgirAgora, MinhaAgenda, Placar } from '../components/home/MeuDia'
+import { useDadosMeuDia } from '../hooks/useMeuDia'
 import { useMeuCorretor } from '../hooks/useMeuCorretor'
 
 /**
@@ -85,41 +86,33 @@ export default function Home() {
 
 
       {papel === 'corretor'
-        ? <MeuDiaCorretor {...{ corretor, carregandoCorretor, perfil, hoje, pendencias, erroPendencias, links, avisos, papel }} />
+        ? <MeuDiaCorretor {...{ corretor, carregandoCorretor, perfil, hoje, links, avisos, papel }} />
         : <HomePadrao {...{ perfil, papel, hoje, pendencias, erroPendencias, links, avisos }} />}
     </div>
   )
 }
 
 /**
- * Meu dia: a entrada do corretor (docs/ux/meu-dia-corretor.md, 10/12). Só muda
- * a ordem e o recorte; os blocos são os da Home. Ordem do Eduardo:
- * 1 Meus atendimentos · 2 Minha agenda · 3 Biblioteca Imovit; depois busca,
- * Km 32 e avisos (pergunta aberta 1: ficam, abaixo da Biblioteca).
+ * Meu dia: a entrada do corretor, v2 (docs/ux/meu-dia-corretor.md, revisão de
+ * 10/12). Ordem: placar → Agir agora → Minha agenda → Biblioteca; depois
+ * busca, Km 32 e avisos. Só blocos e classes que a Home já usa.
  */
-function MeuDiaCorretor({ corretor, carregandoCorretor, perfil, hoje, pendencias, erroPendencias, links, avisos, papel }) {
+function MeuDiaCorretor({ corretor, carregandoCorretor, perfil, hoje, links, avisos, papel }) {
+  const dados = useDadosMeuDia(corretor, perfil, hoje)
   return (
     <>
       <div className="home-duas">
         <section className="home-bloco" aria-labelledby="home-atendimentos">
           <h2 id="home-atendimentos" className="home-bloco-titulo">Meus atendimentos</h2>
-          <MeusAtendimentos corretor={corretor} carregandoCorretor={carregandoCorretor} perfil={perfil} hoje={hoje} />
-          {pendencias?.length > 0 && (
-            <div style={{ marginTop: 'var(--space-3)' }}>
-              <Pendencias itens={pendencias} erro={erroPendencias} />
-            </div>
-          )}
+          <Placar dados={dados} corretor={corretor} carregandoCorretor={carregandoCorretor} />
+          <h3 className="home-subtitulo" style={{ marginTop: 'var(--space-4)' }}>Agir agora</h3>
+          <AgirAgora dados={dados} corretor={corretor} hoje={hoje} />
         </section>
-        <section className="home-bloco" aria-labelledby="home-meus-plantoes">
-          <h2 id="home-meus-plantoes" className="home-bloco-titulo">Meus plantões</h2>
-          <MeusPlantoes corretor={corretor} hoje={hoje} />
+        <section className="home-bloco" aria-labelledby="home-agenda">
+          <h2 id="home-agenda" className="home-bloco-titulo">Minha agenda</h2>
+          <MinhaAgenda dados={dados} hoje={hoje} />
         </section>
       </div>
-
-      <section className="home-bloco home-bloco--largo" aria-labelledby="home-agenda">
-        <h2 id="home-agenda" className="home-bloco-titulo">Minha agenda</h2>
-        <AgendaSemana hoje={hoje} />
-      </section>
 
       <section className="home-bloco home-bloco--largo" id="links" aria-labelledby="home-links">
         <h2 id="home-links" className="home-bloco-titulo">Biblioteca Imovit</h2>

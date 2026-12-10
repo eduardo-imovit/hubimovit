@@ -46,14 +46,15 @@ export function useLeadsQualificados(corretor) {
     const linhas = await dados(
       supabase
         .from('vw_atendimentos_base')
-        .select('codigo')
+        .select('codigo, fase_label, dias_parado')
         .eq('corretor', nome)
         .eq('is_ativo', true)
         .in('fase', FASES_QUALIFICADO)
         .not('is_ruido', 'is', true)
         .not('is_interno', 'is', true)
     )
-    return linhas.length
+    // o mais parado primeiro: é o candidato do "Agir agora"
+    return linhas.sort((a, b) => (b.dias_parado ?? 0) - (a.dias_parado ?? 0))
   })
 }
 
@@ -118,4 +119,15 @@ export function useMeusPlantoes(corretor) {
         .order('data', { ascending: true })
     )
   )
+}
+
+/** Os dados do Meu dia, buscados uma vez e repartidos entre os blocos. */
+export function useDadosMeuDia(corretor, perfil, hoje) {
+  const leads = useLeadsQualificados(corretor)
+  const visitas = useMinhasVisitas(corretor)
+  const propostas = useMinhasPropostas(perfil)
+  const plantoes = useMeusPlantoes(corretor)
+  const fim = somarDias(hoje, 6)
+  const visitasSemana = (visitas.dados ?? []).filter((v) => v.datahorainicio.slice(0, 10) <= fim)
+  return { leads, visitas, visitasSemana, propostas, plantoes, fim }
 }

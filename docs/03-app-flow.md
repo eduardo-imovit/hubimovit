@@ -1,6 +1,8 @@
 # App Flow — Hub Imovit
 **Base:** PRD v0.1 · **Data:** 2026-09-24 · retroativo (reflete `src/App.jsx`, `src/lib/acessos.js` e `Navbar.jsx`)
 
+> **10/12 — Navegação nova (Fase 33, em teste):** a Home do corretor virou "Meu dia" (`docs/ux/meu-dia-corretor.md`) e existe a rota `/minhas-propostas` (corretor, só leitura). A árvore de menu nova ainda será desenhada pelo Norman e substituirá as navegações de 15/10, 12/11 e 23/11 descritas abaixo.
+
 ## 1. Mapa de telas
 ```
 /login ─┬─> / (Home) ── todos com perfil

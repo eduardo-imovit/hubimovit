@@ -609,6 +609,13 @@ Fonte (consultada em 27/11): Meta, "Pricing on the WhatsApp Business Platform" (
 
 - **Depois:** cartão "sem resposta" no Hub (Gestão); medir com o Pareto a queda dos "sem 1ª resposta" em 2 semanas; se for B, avaliar mandar os alertas da Fase 31 pelo mesmo número.
 
+## Fase 33 — Navegação nova, página a página (Norman: `docs/ux/inventario-navegacao.md`) — **EM TESTE na `teste` (10/12)**
+Regra: só navegação e recorte de informação; nada de cor, componente ou layout novo.
+- **33a — Meu dia do corretor** (`docs/ux/meu-dia-corretor.md` v2). Home `/` do papel `corretor`: placar (leads qualificados · visitas em 7 dias · propostas em aberto), "Agir agora" (visita hoje → proposta com correção/link vencendo → lead qualificado mais parado), Minha agenda (plantão dele + visitas dele + fotógrafo + equipe, lista por dia), Biblioteca; busca, Km 32 e avisos abaixo. Outros papéis: Home igual.
+  - `/minhas-propostas`: corretor **lê** as propostas que criou (locação e venda). Sem mudança no banco: a RLS `pode_ver_proposta*` já liberava. `ACESSO.minhasPropostas = gestao, corretor`.
+  - Pronto quando: Eduardo confere no preview como corretor ("Ver o Hub como"), no celular, e aprova ir para a `main`.
+- **33b em diante:** Estoque/Demanda, depois ADM, Gestão, Marketing (spec do Norman antes de cada uma).
+
 ## Adiado conscientemente (rever quando o volume real crescer)
 - ~~Backup: upgrade para o plano Pro~~ decidido em 29/09: o Eduardo vai assinar o Pro (Fase 12, S0).
 - Ambiente de teste separado (hoje as migrations são testadas com `BEGIN … ROLLBACK` em produção).
