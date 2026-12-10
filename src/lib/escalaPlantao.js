@@ -53,7 +53,13 @@ export async function lerEscalaPdf(arquivo) {
 
 /** Monta as linhas da escala a partir das palavras posicionadas (função pura, testável sem navegador). */
 export function montarEscala(palavras) {
-  const cabecalho = (nome) => palavras.find((p) => normalizar(p.texto) === nome)
+  // aceita "Manhã" e também "Período da manhã" / "Turno da tarde"; o limite de palavras
+  // evita pegar frases soltas (ex.: a nota de rodapé que fala de "manhã" e "tarde")
+  const cabecalho = (nome) =>
+    palavras.find((p) => {
+      const tokens = normalizar(p.texto).split(' ')
+      return tokens.length <= 4 && tokens.at(-1) === nome
+    })
   const hManha = cabecalho('manha')
   const hTarde = cabecalho('tarde')
   const hDia = cabecalho('dia')
@@ -76,13 +82,28 @@ export function montarEscala(palavras) {
   const anoDoPdf = palavras.map((p) => p.texto.match(RE_ANO)?.[1]).find(Boolean)
   const anoPadrao = anoDoPdf ? Number(anoDoPdf) : new Date().getFullYear()
 
+  // ordem de leitura (página, depois de cima para baixo: no PDF o y cresce para cima),
+  // necessária para perceber a virada do ano nas datas sem ano
+  const ordenadas = [...linhas.values()].sort((a, b) => a[0].pagina - b[0].pagina || b[0].y - a[0].y)
+
   const escala = []
-  for (const itens of linhas.values()) {
+  let anoCorrente = anoPadrao
+  let mesAnterior = null
+  for (const itens of ordenadas) {
     // a data tem que estar na coluna DATA (à esquerda dos nomes), para não pegar datas soltas no texto
     const data = itens.find((p) => RE_DATA.test(p.texto) && centro(p) < inicioNomes)
     if (!data) continue
     const [, d, m, a] = data.texto.match(RE_DATA)
-    const ano = !a ? anoPadrao : a.length === 2 ? 2000 + Number(a) : Number(a)
+    let ano
+    if (a) {
+      ano = a.length === 2 ? 2000 + Number(a) : Number(a)
+      anoCorrente = ano
+    } else {
+      // escala que atravessa o ano (dez → jan): o mês voltou, então é o ano seguinte
+      if (mesAnterior !== null && Number(m) < mesAnterior) anoCorrente += 1
+      ano = anoCorrente
+    }
+    mesAnterior = Number(m)
     const iso = `${ano}-${String(m).padStart(2, '0')}-${String(d).padStart(2, '0')}`
     const nomesDe = (filtro) =>
       limparNome(itens

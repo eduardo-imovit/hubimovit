@@ -71,6 +71,7 @@ Estados: link de corretor inexistente/inativo → formulário sem corretor pré-
 **Dados ▾:** Saúde Imovit (nova, 1º item) · Aquisição (ex-Performance) · Comercial · Equipe (ex-Painel da Gestão) · Carteira (ex-Adm locação). Cada página responde uma pergunta (ver PRD §5.23); Aquisição vai até o lead qualificado/descartado, Comercial dali em diante.
 **Ao entrar:** cada nível vê até 6 cartões (número + comparação + "ver detalhe"), sem trocar de aba: Gestão = receita, Km 32, funil com gargalo, carteira, mídia, quem agir; ADM = carteira em risco; Corretor = minha meta e meus leads; Marketing = mídia × negócio. A Saúde Imovit é a página da reunião semanal (micro ciclo de 1 semana).
 Quem vê cada página e as rotas: a definir no fechamento da navegação (pendência do PRD §5.23).
+**Saúde Imovit (provisório, 24/11, Fase 29a S3/S4):** rota `/dashboard/saude`, só Gestão, 1º item do menu Painéis até o menu Dados existir. Tela: filtros (finalidade · 7/14/30/60/90 dias até ontem · personalizado com 2 datas; tudo na URL) → aviso "semana revisada" (se houver) → cabeçalho escuro (valor fechado, negócios, investimento, atendimentos em aberto) → blocos recolhíveis 1 Performance, 2 Comercial, 3 Carteira (some em Venda) → mídias sociais e GA4 "aguardando captura" → "Dá para confiar nestes números?". Estados: carregando ("Calculando o período…"), recalculando (mantém os números antigos com aviso), período inválido (aviso, sem chamada), erro/sem acesso (mensagem da função).
 
 ### Navegação por intenção (briefing de 12/11) — PROPOSTA, aguardando aprovação; substitui a de 15/10
 Desenhada pelo Eduardo no Miro ("Hub Imovit · Navegação", quadros 5 e 6: https://miro.com/app/board/uXjVEOyf0bU=/). Princípio: o menu responde **"o que vim fazer?"**, não "que tipo de tela é". Motivo: na de 15/10 o menu misturava tipo de tela (Painéis) com área (Locação/Venda), uma tela aparecia em dois lugares e as telas do dia de cada papel ficavam espalhadas.
@@ -243,6 +244,38 @@ Outros níveis não veem o item, e a rota redireciona para a Home.
 - Link já enviado: só a tela final.
 - CPF ou CEP inválido: erro no campo, sem perder o resto.
 - Erro de envio: mantém o preenchido e mostra "Tentar de novo".
+
+### Alerta do lead do Severino (PRD §5.24, Fase 32) — proposta, 27/11 (revista: só WhatsApp)
+Fora do Hub (n8n + WhatsApp; canal A = prestador do Severino ou B = número próprio de alertas na Cloud API, a decidir). Quem recebe é o corretor do atendimento e, no atraso, a gestão (Daniel e Gabriel Rosa). E-mail não: o Imoview já manda.
+
+```
+Lead fala com o Severino ──▶ wpp_entrada v4 ──▶ Imoview (lead novo ou atividade no atendimento)
+                                   │
+                                   ├─ corretor tem WhatsApp? ── sim ──▶ WhatsApp AGORA ao corretor (24 h, 7 dias)
+                                   │                            └ não / sem corretor ──▶ WhatsApp à gestão com o motivo
+                                   └─ alerta_lead_severino: já há entrada aberta deste atendimento?
+                                         ├─ não ──▶ linha nova (novo ou retorno), prazos contam de agora
+                                         └─ sim ──▶ só atualiza; prazos não recomeçam
+
+Vigia (a cada 5 min) ──▶ alerta_lead_a_vigiar (conta só seg–sáb 9h–18h; feriado conta)
+   ├─ venceu algo? não ──▶ nada
+   └─ sim ──▶ Imoview: RetornarAtendimentos (datahora1Resposta, interações)
+         ├─ respondeu / encerrado ──▶ fecha a linha, sem mensagem
+         ├─ 30 min úteis, sem resposta ──▶ WhatsApp de lembrete ao corretor (1× por entrada)
+         ├─ 2 h úteis, sem resposta ──▶ WhatsApp à gestão: Daniel + Gabriel Rosa (1× por entrada)
+         ├─ 5 dias úteis ──▶ fecha a linha
+         └─ [repique] DESLIGADO (desenhado, não transfere)
+```
+
+| Mensagem (template) | Para quem | Quando | Conteúdo |
+|---|---|---|---|
+| `imovit_alerta_lead` (lead novo / voltou) | corretor do atendimento | na hora, qualquer horário | nome, telefone, trecho da mensagem, finalidade, código do atendimento, "a gestão é avisada com 2 h úteis" |
+| o mesmo, para a gestão | gestão | na hora, se não há corretor ou WhatsApp | o mesmo + o motivo |
+| `imovit_lembrete_30` | corretor atual | 30 min úteis sem resposta | lead, atendimento, tempo útil passado |
+| `imovit_gestao_2h` | gestão | 2 h úteis sem resposta | lead, atendimento, corretor, entrada, tempo útil passado |
+
+Lead que voltou: conta como resposta só a interação manual do corretor depois da nova entrada.
+Estados: WhatsApp falhou → o lead segue no Imoview, a falha fica na linha (`*_erro`) e o "Alerta n8n · erro" avisa; Imoview fora no vigia → tenta na rodada seguinte (5 min), sem mensagem falsa; corretor responde ao número do alerta → ninguém lê (o texto avisa; na opção A cairia no Severino, ver Fase 32).
 
 ## 4. Estados de tela
 | Tela | Vazio | Carregando | Erro | Sem permissão |
