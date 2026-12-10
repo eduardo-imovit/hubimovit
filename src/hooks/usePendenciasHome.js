@@ -56,17 +56,27 @@ async function pendenciasAdm() {
   return out
 }
 
-/** Pendências do Corretor: sem Propostas por enquanto (RF28, só gestão/adm); só os leads dele sem contato. */
-async function pendenciasCorretor(email, hoje) {
+/**
+ * Pendências do Corretor: as propostas de locação dele (leitura em Minhas
+ * propostas, 10/12; a RLS só devolve as dele) e os leads dele sem contato.
+ * Na Gestão em "Ver como", filtra pelo perfil do corretor escolhido.
+ */
+async function pendenciasCorretor(perfil, hoje) {
+  const email = perfil.email
   const out = []
-  const propostas = []
+  const idCorretor = perfil.previa
+    ? (await dados(supabase.from('perfis').select('id').ilike('email', email).limit(1)))[0]?.id
+    : perfil.id
+  const propostas = idCorretor
+    ? await dados(supabase.from('propostas_locacao').select('id, status, link_expira_em, updated_at').eq('criado_por', idCorretor))
+    : []
   const abertas = propostas.filter((p) => !ENCERRADAS.includes(p.status))
   const correcoes = abertas.filter((p) => p.status === 'correcao_solicitada').length
-  if (correcoes) out.push({ tom: 'ruim', n: correcoes, texto: plural(correcoes, 'locatário pediu correção na sua proposta', 'locatários pediram correção nas suas propostas'), to: '/admin/propostas', acao: 'Corrigir' })
+  if (correcoes) out.push({ tom: 'ruim', n: correcoes, texto: plural(correcoes, 'locatário pediu correção na sua proposta', 'locatários pediram correção nas suas propostas'), to: '/minhas-propostas', acao: 'Ver' })
   const vencendo = abertas.filter((p) => p.link_expira_em && p.link_expira_em.slice(0, 10) <= somarDias(hoje, 3)).length
-  if (vencendo) out.push({ tom: 'ruim', n: vencendo, texto: plural(vencendo, 'proposta com link vencendo em até 3 dias', 'propostas com link vencendo em até 3 dias'), to: '/admin/esteiras', acao: 'Ver' })
+  if (vencendo) out.push({ tom: 'ruim', n: vencendo, texto: plural(vencendo, 'proposta com link vencendo em até 3 dias', 'propostas com link vencendo em até 3 dias'), to: '/minhas-propostas', acao: 'Ver' })
   const paradas = abertas.filter((p) => p.updated_at && p.updated_at.slice(0, 10) < somarDias(hoje, -7)).length
-  if (paradas) out.push({ tom: 'atencao', n: paradas, texto: plural(paradas, 'proposta sua parada há mais de 7 dias', 'propostas suas paradas há mais de 7 dias'), to: '/admin/esteiras', acao: 'Ver' })
+  if (paradas) out.push({ tom: 'atencao', n: paradas, texto: plural(paradas, 'proposta sua parada há mais de 7 dias', 'propostas suas paradas há mais de 7 dias'), to: '/minhas-propostas', acao: 'Ver' })
 
   // login ↔ corretor do CRM pelo e-mail oficial
   const [colab] = await dados(supabase.from('colaboradores_raw').select('nome_completo').ilike('email_oficial', email).limit(1))
@@ -126,7 +136,7 @@ export function usePendenciasHome(papel, perfil) {
     const carregar = {
       gestao: () => pendenciasGestao(hoje),
       adm: () => pendenciasAdm(),
-      corretor: () => pendenciasCorretor(perfil.email, hoje),
+      corretor: () => pendenciasCorretor(perfil, hoje),
       marketing: () => pendenciasMarketing(hoje),
       user: () => pendenciasSemNivel(perfil.id),
     }[papel]

@@ -44,6 +44,7 @@ export const ACESSO = {
   vendas: soComPropostas(['gestao', 'adm']), // Propostas de venda
   vendasDecidir: soComPropostas(['gestao', 'adm']), // descartar proposta de venda
   propostas: soComPropostas(['gestao', 'adm']), // menu Propostas (locação ou venda)
+  minhasPropostas: ['gestao', 'corretor'], // Minhas propostas, só leitura (docs/ux/meu-dia-corretor.md, 10/12); RLS: pode_ver_proposta*(); Gestão vê pelo "Ver como"
   formularios: ['gestao', 'adm', 'corretor'], // Ferramentas: Captações e Feedback de visita (corretor: os dele)
   kanban: ['gestao', 'adm', 'corretor'], // corretor: só os atendimentos e atividades dele (RLS)
   dadosAtendimento: ['gestao', 'corretor'], // Atendimento ▸ Dados de atendimento; o ADM não vê (15/10)

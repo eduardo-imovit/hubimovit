@@ -28,7 +28,7 @@ const TODOS_ATALHOS = {
     { to: '/configuracoes?aba=plantao', titulo: 'Plantão', descricao: 'Importar a escala do mês', icone: 'calendario' },
   ],
   corretor: [
-    // Sem Propostas por enquanto (RF28, só gestão/adm; o corretor volta depois).
+    { to: '/minhas-propostas', titulo: 'Minhas propostas', descricao: 'Locação e venda, só leitura', icone: 'documento' },
     { to: '/dashboard/comercial', titulo: 'Meus números', descricao: 'Leads, funil e visitas', icone: 'grafico' },
     { to: '/kanban', titulo: 'Meus atendimentos', descricao: 'Quadro por fase', icone: 'kanban' },
     { to: '/captacoes', titulo: 'Captações', descricao: 'Meu link e as captações', icone: 'pasta' },
@@ -53,6 +53,7 @@ export const ATALHOS = Object.fromEntries(
 const PAGINAS = [
   { titulo: 'Painel da Gestão', to: '/dashboard/gestao', acesso: 'dash', termos: 'dashboard resultado funil leads negocios conversao corretores pessoas' },
   { titulo: 'Painel de Performance', to: '/dashboard/performance', acesso: 'dashPerformance', termos: 'midia meta google anuncios campanhas orcamento cpl investimento' },
+  { titulo: 'Minhas propostas', to: '/minhas-propostas', acesso: 'minhasPropostas', termos: 'minhas propostas locacao venda status proposta aberta' },
   { titulo: 'Meus números (Comercial)', to: '/dashboard/comercial', acesso: 'dashComercial', termos: 'meus numeros comercial leads funil visitas resultado corretor' },
   { titulo: 'Kanban', to: '/kanban', acesso: 'kanban', termos: 'atendimentos fases crm leads quadro' },
   { titulo: 'Dados de Atendimento', to: '/kanban/dados', acesso: 'dadosAtendimento', termos: 'analise atendimentos origem bairros corretor' },

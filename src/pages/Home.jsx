@@ -13,6 +13,8 @@ import { isoLocal } from '../lib/paineis'
 import { ATALHOS, NIVEIS_PREVIA, paginasDoNivel } from '../lib/homeNiveis'
 import { AgendaSemana, Atalhos, AvisosResumo, BuscaHome, FerramentasHub, HojeNoEscritorio, LinksUteis, Pendencias } from '../components/home/BlocosHome'
 import { TrilhaKm32 } from '../components/home/TrilhaKm32'
+import { MeusAtendimentos, MeusPlantoes } from '../components/home/MeuDia'
+import { useMeuCorretor } from '../hooks/useMeuCorretor'
 
 /**
  * Home: a porta de entrada de todo mundo (docs/01-prd.md §5.4). Responde "o que
@@ -43,6 +45,7 @@ export default function Home() {
     return definirVerComo({ role: valor })
   }
   const { itens: pendencias, erro: erroPendencias } = usePendenciasHome(papel, perfil)
+  const { corretor, carregando: carregandoCorretor } = useMeuCorretor()
 
   // Conta de acesso da TV: nunca fica na Home, vai direto pra tela de exibição.
   if (papelReal === 'tvaccess') return <Navigate to="/tv-display" replace />
@@ -81,6 +84,65 @@ export default function Home() {
       </header>
 
 
+      {papel === 'corretor'
+        ? <MeuDiaCorretor {...{ corretor, carregandoCorretor, perfil, hoje, pendencias, erroPendencias, links, avisos, papel }} />
+        : <HomePadrao {...{ perfil, papel, hoje, pendencias, erroPendencias, links, avisos }} />}
+    </div>
+  )
+}
+
+/**
+ * Meu dia: a entrada do corretor (docs/ux/meu-dia-corretor.md, 10/12). Só muda
+ * a ordem e o recorte; os blocos são os da Home. Ordem do Eduardo:
+ * 1 Meus atendimentos · 2 Minha agenda · 3 Biblioteca Imovit; depois busca,
+ * Km 32 e avisos (pergunta aberta 1: ficam, abaixo da Biblioteca).
+ */
+function MeuDiaCorretor({ corretor, carregandoCorretor, perfil, hoje, pendencias, erroPendencias, links, avisos, papel }) {
+  return (
+    <>
+      <div className="home-duas">
+        <section className="home-bloco" aria-labelledby="home-atendimentos">
+          <h2 id="home-atendimentos" className="home-bloco-titulo">Meus atendimentos</h2>
+          <MeusAtendimentos corretor={corretor} carregandoCorretor={carregandoCorretor} perfil={perfil} hoje={hoje} />
+          {pendencias?.length > 0 && (
+            <div style={{ marginTop: 'var(--space-3)' }}>
+              <Pendencias itens={pendencias} erro={erroPendencias} />
+            </div>
+          )}
+        </section>
+        <section className="home-bloco" aria-labelledby="home-meus-plantoes">
+          <h2 id="home-meus-plantoes" className="home-bloco-titulo">Meus plantões</h2>
+          <MeusPlantoes corretor={corretor} hoje={hoje} />
+        </section>
+      </div>
+
+      <section className="home-bloco home-bloco--largo" aria-labelledby="home-agenda">
+        <h2 id="home-agenda" className="home-bloco-titulo">Minha agenda</h2>
+        <AgendaSemana hoje={hoje} />
+      </section>
+
+      <section className="home-bloco home-bloco--largo" id="links" aria-labelledby="home-links">
+        <h2 id="home-links" className="home-bloco-titulo">Biblioteca Imovit</h2>
+        <FerramentasHub />
+        <LinksUteis links={links} />
+      </section>
+
+      <BuscaHome paginas={paginasDoNivel(papel)} links={links} />
+
+      {pode(perfil, 'campanha') && <TrilhaKm32 />}
+
+      <section className="home-bloco home-bloco--largo" aria-labelledby="home-avisos">
+        <h2 id="home-avisos" className="home-bloco-titulo">Avisos</h2>
+        <AvisosResumo avisos={avisos} />
+      </section>
+    </>
+  )
+}
+
+/** Home dos outros níveis: igual a antes do Meu dia. */
+function HomePadrao({ perfil, papel, hoje, pendencias, erroPendencias, links, avisos }) {
+  return (
+    <>
       <BuscaHome paginas={paginasDoNivel(papel)} links={links} />
 
       <Atalhos itens={ATALHOS[papel] ?? ATALHOS.user} />
@@ -114,7 +176,6 @@ export default function Home() {
           <LinksUteis links={links} />
         </section>
       </div>
-
-    </div>
+    </>
   )
 }

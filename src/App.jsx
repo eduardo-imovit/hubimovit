@@ -27,6 +27,7 @@ import CadastroLocador from './pages/publico/CadastroLocador'
 import CadastroLocadorPJ from './pages/publico/CadastroLocadorPJ'
 import Cadastros from './pages/publico/Cadastros'
 import CadastrosLinks from './pages/CadastrosLinks'
+import MinhasPropostas from './pages/MinhasPropostas'
 import ApresentacaoImovit from './pages/publico/ApresentacaoImovit'
 import MateriaisClientes from './pages/MateriaisClientes'
 import Esteiras from './pages/admin/Esteiras'
@@ -77,6 +78,7 @@ export default function App() {
         <Route path="/dashboard/*" element={<Redirecionar para="/dashboard/gestao" />} />
         <Route path="/configuracoes" element={<ProtectedRoute papeis={ACESSO.configuracoes}><Configuracoes /></ProtectedRoute>} />
         <Route path="/admin/propostas" element={<ProtectedRoute papeis={ACESSO.esteira}><Propostas /></ProtectedRoute>} />
+        <Route path="/minhas-propostas" element={<ProtectedRoute papeis={ACESSO.minhasPropostas}><MinhasPropostas /></ProtectedRoute>} />
         <Route path="/propostas" element={<ProtectedRoute papeis={ACESSO.propostas}><PropostasInicio /></ProtectedRoute>} />
         <Route path="/admin/vendas" element={<ProtectedRoute papeis={ACESSO.vendas}><Vendas key="propostas" modo="propostas" /></ProtectedRoute>} />
         <Route path="/admin/vendas/processos" element={<ProtectedRoute papeis={ACESSO.vendas}><Vendas key="processos" modo="processos" /></ProtectedRoute>} />
