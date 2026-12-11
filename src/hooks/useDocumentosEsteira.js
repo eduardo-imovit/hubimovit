@@ -12,7 +12,9 @@ export function useDocumentosEsteira(proposta) {
       setCarregando(false)
       return
     }
-    setCarregando(true)
+    // "Carregando…" só na 1ª carga (o estado já nasce `true`).
+    // Recarga posterior atualiza por baixo, sem desmontar o <input type="file">:
+    // no celular, desmontar durante o seletor de arquivos perde o documento.
     const [{ data: tiposData }, { data: enviadosData }] = await Promise.all([
       supabase.from('documentos_tipos_obrigatorios').select('*').order('codigo'),
       supabase.from('documentos_enviados').select('*').eq('proposta_id', proposta.id),
