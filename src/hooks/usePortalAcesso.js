@@ -13,19 +13,23 @@ const INTERVALO_ATUALIZACAO_MS = 20000
  */
 export function usePortalAcesso() {
   const { session, carregando: carregandoSessao } = useSession()
+  // Depende só do e-mail, não do objeto da sessão: o Supabase troca a sessão
+  // (renovação do token, volta do app ao primeiro plano) e isso recarregava o
+  // portal inteiro com "Carregando…". No celular, a volta do seletor de arquivos
+  // desmontava o botão de envio e o documento escolhido se perdia (11/12/2026).
+  const email = session?.user?.email?.toLowerCase() ?? null
   const [propostas, setPropostas] = useState([])
   const [carregando, setCarregando] = useState(true)
   const [erro, setErro] = useState(null)
 
   // `silencioso`: atualização em segundo plano, sem trocar a tela por "Carregando…".
   const recarregar = useCallback(async ({ silencioso = false } = {}) => {
-    if (!session) {
+    if (!email) {
       setPropostas([])
       setCarregando(false)
       return
     }
     if (!silencioso) setCarregando(true)
-    const email = session.user.email.toLowerCase()
     const { data, error } = await supabase
       .from('propostas_locacao')
       .select('*')
@@ -44,14 +48,14 @@ export function usePortalAcesso() {
       )
     }
     setCarregando(false)
-  }, [session])
+  }, [email])
 
   useEffect(() => {
     recarregar()
   }, [recarregar])
 
   useEffect(() => {
-    if (!session) return
+    if (!email) return
     const atualizar = () => {
       if (document.visibilityState === 'visible') recarregar({ silencioso: true })
     }
@@ -63,7 +67,7 @@ export function usePortalAcesso() {
       document.removeEventListener('visibilitychange', atualizar)
       window.removeEventListener('focus', atualizar)
     }
-  }, [session, recarregar])
+  }, [email, recarregar])
 
   return { session, carregandoSessao, propostas, carregando, erro, recarregar }
 }
